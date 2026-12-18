@@ -5,6 +5,7 @@ import { usePath } from './router';
 import { SECTIONS } from './sections';
 import { listCountries } from '../modules/countries';
 import { newOffice } from '../modules/office';
+import { freeDesks } from '../modules/staff/team';
 import { MainMenu } from '../pages/MainMenu';
 import { NewGame } from '../pages/NewGame';
 import { SectionPage } from '../pages/SectionPage';
@@ -19,6 +20,7 @@ import { GameLayout } from '../ui/GameLayout';
 import { OfficeScene } from '../ui/scene/OfficeScene';
 
 const DEMO = newOffice();
+const NO_TEAM: never[] = [];
 
 export function App() {
   const path = usePath();
@@ -26,7 +28,7 @@ export function App() {
   const { message } = useOfficeUi();
   useEffect(() => {
     window.scrollTo(0, 0);
-    if (path !== '/game/office') officeUi.select(null);
+    if (path !== '/game/office') { officeUi.select(null); officeUi.setSeating(null); }
   }, [path]);
 
   const game = saves.find((s) => s.id === activeId && listCountries().some((c) => c.id === s.company.countryId)) ?? null;
@@ -52,7 +54,7 @@ export function App() {
 
   return (
     <>
-      <OfficeScene office={game?.office ?? DEMO} interactive={path === '/game/office'} />
+      <OfficeScene office={game?.office ?? DEMO} interactive={path === '/game/office'} employees={game?.team ?? NO_TEAM} freeDeskIds={game ? freeDesks(game).map((d) => d.id).join(',') : ''} />
       {view}
       {message && <div className="toast glass" role="status">{message}</div>}
     </>

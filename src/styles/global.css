@@ -242,3 +242,7 @@ body { background: radial-gradient(120% 90% at 50% 10%, #3a414d 0%, #14171d 65%,
 .fin { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 .fin th, .fin td { padding: 8px 4px; border-bottom: 1px solid var(--line); text-align: right; }
 .fin th:first-child { text-align: left; }
+
+/* Выбор должности */
+.pick { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.pick select { width: 100%; padding: 10px 12px; font: inherit; font-size: 16px; color: var(--text, inherit); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }

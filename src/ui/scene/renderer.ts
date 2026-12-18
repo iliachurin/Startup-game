@@ -1,7 +1,9 @@
 import { LEVELS, STYLES } from '../../modules/office/catalog';
 import { catalogItem, sizeOf, supportOf } from '../../modules/office/engine';
 import type { OfficeState, PlacedItem } from '../../modules/office';
-import { HEIGHTS, MODELS } from './models';
+import type { Hired } from '../../modules/staff/team';
+import { HEIGHTS, MODELS, type Part } from './models';
+import { personParts } from './people';
 
 export const CELL = 0.5;
 type V3 = [number, number, number];
@@ -179,22 +181,31 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  build(o: OfficeState, items: readonly PlacedItem[], hi: Highlight | null) {
+  build(o: OfficeState, items: readonly PlacedItem[], hi: Highlight | null, employees: readonly Hired[] = []) {
     const m = new Mesh(), { W, D } = roomSize(o);
     const style = (id: string, fallback: string) => hex(STYLES.find((s) => s.id === id)?.color ?? fallback);
     m.box(W / 2, -0.25, D / 2, W + 0.3, 0.25, D + 0.3, [0.22, 0.23, 0.25]);
     m.quad([0, 0.001, 0], [0, 0.001, D], [W, 0.001, D], [W, 0.001, 0], [0, 1, 0], style(o.floorId, '#b98b5e'), FLOOR_KIND[o.floorId] ?? 1);
+    const emit = (part: Part, tint: ((c: V3) => V3) | null) => {
+      const col = tint ? tint(hex(part.c)) : hex(part.c);
+      if (part.t === 'box') m.box(part.x, part.y, part.z, part.w, part.h, part.d, col, part.glow ? 8 : 0);
+      else if (part.t === 'cyl') m.cyl(part.x, part.y, part.z, part.r, part.h, col, part.glow ? 8 : 0);
+      else m.ball(part.x, part.y, part.z, part.r, col);
+    };
     for (const p of items) {
       const s = sizeOf(p);
       m.place((p.x + s.w / 2) * CELL, itemBase(p, items), (p.y + s.d / 2) * CELL, p.rotation);
       const on = hi?.ids.has(p.id), mix: V3 = hi?.valid ? [1, 0.72, 0.32] : [1, 0.25, 0.2];
-      for (const part of MODELS[p.catalogId] ?? []) {
-        let col = hex(part.c);
-        if (on) col = col.map((v, k) => v * 0.6 + mix[k]! * 0.4) as V3;
-        if (part.t === 'box') m.box(part.x, part.y, part.z, part.w, part.h, part.d, col, part.glow ? 8 : 0);
-        else if (part.t === 'cyl') m.cyl(part.x, part.y, part.z, part.r, part.h, col, part.glow ? 8 : 0);
-        else m.ball(part.x, part.y, part.z, part.r, col);
-      }
+      const tint = on ? (c: V3) => c.map((v, k) => v * 0.6 + mix[k]! * 0.4) as V3 : null;
+      for (const part of MODELS[p.catalogId] ?? []) emit(part, tint);
+    }
+    // Сотрудники сидят за своими столами и двигаются вместе со столом
+    for (const e of employees) {
+      const desk = items.find((p) => p.id === e.deskId);
+      if (!desk) continue;
+      const s = sizeOf(desk);
+      m.place((desk.x + s.w / 2) * CELL, 0, (desk.y + s.d / 2) * CELL, desk.rotation);
+      for (const part of personParts(e, (catalogItem(desk.catalogId).d * CELL) / 2 + 0.24)) emit(part, null);
     }
     m.place(0, 0, 0, 0);
     this.ranges.solid = m.v.length / 10;

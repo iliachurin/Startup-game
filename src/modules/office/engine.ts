@@ -104,6 +104,8 @@ export function buyItem(game: GameSave, catalogId: string, id: string): GameSave
 export function dropItem(game: GameSave, id: string, mode: 'sell' | 'delete', entryId: string): GameSave {
   const o = game.office, p = o.items.find((q) => q.id === id);
   if (!p) throw new Error('Предмет не найден');
+  const sitter = game.team?.find((t) => t.deskId === id);
+  if (sitter) throw new Error(`За этим столом сидит ${sitter.name}. Сначала пересадите сотрудника.`);
   if (childrenOf(o.items, p).length) throw new Error('Сначала уберите то, что стоит на этом предмете');
   const ledger = mode === 'sell'
     ? withMoney(game, sellPrice(p), 'furniture', `Продажа: ${catalogItem(p.catalogId).name}`, entryId)

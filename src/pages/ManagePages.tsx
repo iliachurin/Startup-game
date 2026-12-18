@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { games, useGames } from '../app/game';
 import { officeUi } from '../app/officeUi';
 import { formatMoney, getCountry } from '../modules/countries';
@@ -6,8 +6,8 @@ import { balanceOf } from '../modules/economy';
 import { nextDay } from '../modules/economy/cycle';
 import { buy, buyEquipment, capacity, demand, EMPTY, equipmentPrice, productFor, salePrice, suppliers } from '../modules/production/factory';
 import type { GameSave } from '../modules/saves';
-import { candidates, fire, freeSeats, hire, POSITIONS } from '../modules/staff/team';
-import type { Employee } from '../modules/staff';
+import { candidates, changePosition, deskNumber, fire, freeSeats, POSITIONS, salaryFor, staffDesks } from '../modules/staff/team';
+import type { Employee, Position } from '../modules/staff';
 import { Icon } from '../ui/Icon';
 
 type Run = (fn: (g: GameSave) => GameSave) => void;
@@ -32,23 +32,61 @@ function Shell({ title, icon, children }: { title: string; icon: string; childre
   );
 }
 
+const POSITION_IDS = Object.keys(POSITIONS) as Position[];
+function PositionSelect({ value, onChange, label }: { value: Position; onChange: (p: Position) => void; label: string }) {
+  return (
+    <label className="pick">{label}
+      <select value={value} onChange={(e) => onChange(e.target.value as Position)}>
+        {POSITION_IDS.map((p) => <option key={p} value={p}>{POSITIONS[p].title}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function CandidateCard({ g, e, money }: { g: GameSave; e: Employee; money: (n: number) => string }) {
+  const [position, setPosition] = useState<Position>(e.position);
+  function choose() {
+    if (freeSeats(g) <= 0) { officeUi.toast('Нет свободного стола. Купите стол в магазине мебели.'); return; }
+    officeUi.setSeating({ kind: 'hire', candidateId: e.id, position });
+    window.location.hash = '/game/office';
+  }
+  return (
+    <div className="card">
+      <b>{e.name}</b>
+      <small>Эффективность {e.efficiency}%</small>
+      <PositionSelect label="Должность" value={position} onChange={setPosition} />
+      <small>Отдел «{POSITIONS[position].department}», {POSITIONS[position].effect}</small>
+      <span className="money">{money(salaryFor(g, position, e.efficiency))} в месяц</span>
+      <button className="btn" onClick={choose}>Нанять и выбрать стол</button>
+    </div>
+  );
+}
+
 export const StaffPage = () => (
   <Shell title="Персонал" icon="staff">{(g, money) => {
-    const card = (e: Employee, action: ReactNode) => (
-      <div className="card" key={e.id}>
-        <b>{e.name}, {POSITIONS[e.position].title.toLowerCase()}</b>
-        <small>Отдел «{POSITIONS[e.position].department}». Эффективность {e.efficiency}%, {POSITIONS[e.position].effect}</small>
-        <span className="money">{money(e.salary)} в месяц</span>
-        {action}
-      </div>
-    );
+    const desks = staffDesks(g);
     return (<>
       <h3>Команда ({g.team?.length ?? 0})</h3>
       {!g.team?.length && <p className="muted">Пока вы работаете одни.</p>}
-      {g.team?.map((e) => card(e, <button className="btn" onClick={() => run((s) => fire(s, e.id))}>Уволить (пособие {money(e.salary / 2)})</button>))}
+      {g.team?.map((e) => {
+        const n = e.deskId && desks.some((d) => d.id === e.deskId) ? deskNumber(g, e.deskId) : 0;
+        return (
+          <div className="card" key={e.id}>
+            <b>{e.name}</b>
+            <small>Эффективность {e.efficiency}%. {n ? `Сидит за столом ${n}` : 'Без стола, в офисе его не видно'}</small>
+            <PositionSelect label="Должность" value={e.position} onChange={(p) => run((s) => changePosition(s, e.id, p))} />
+            <small>Отдел «{POSITIONS[e.position].department}», {POSITIONS[e.position].effect}</small>
+            <span className="money">{money(e.salary)} в месяц</span>
+            <div className="row">
+              <button className="btn" onClick={() => { officeUi.setSeating({ kind: 'move', employeeId: e.id }); window.location.hash = '/game/office'; }}>{n ? 'Пересадить' : 'Посадить за стол'}</button>
+              <button className="btn" onClick={() => run((s) => fire(s, e.id))}>Уволить (пособие {money(e.salary / 2)})</button>
+            </div>
+          </div>
+        );
+      })}
       <h3>Кандидаты</h3>
-      <p className="muted">Свободных столов: {Math.max(0, freeSeats(g))}. <a href="#/game/shop">Купить стол</a></p>
-      {candidates(g).map((e) => card(e, <button className="btn" onClick={() => run((s) => hire(s, e.id))}>Нанять</button>))}
+      <p className="muted">Свободных столов: {freeSeats(g)}. <a href="#/game/shop">Купить стол</a>. Стол выбирается в офисе, сотрудник появится за ним.</p>
+      {candidates(g).map((e) => <CandidateCard key={e.id} g={g} e={e} money={money} />)}
     </>);
   }}</Shell>
 );

@@ -3,6 +3,7 @@ import { games } from '../../app/game';
 import { officeUi } from '../../app/officeUi';
 import { planMove } from '../../modules/office/engine';
 import type { OfficeState, PlacedItem } from '../../modules/office';
+import type { Hired } from '../../modules/staff/team';
 import { CELL, Renderer } from './renderer';
 
 type Gesture =
@@ -11,10 +12,10 @@ type Gesture =
   | { kind: 'pinch'; dist: number; angle: number; cx: number; cy: number }
   | null;
 
-export function OfficeScene({ office, interactive }: { office: OfficeState; interactive: boolean }) {
+export function OfficeScene({ office, interactive, employees, freeDeskIds }: { office: OfficeState; interactive: boolean; employees: readonly Hired[]; freeDeskIds: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ office, interactive });
-  live.current = { office, interactive };
+  const live = useRef({ office, interactive, employees, freeDeskIds });
+  live.current = { office, interactive, employees, freeDeskIds };
   const redraw = useRef<(rebuild: boolean) => void>(() => {});
   const [failed, setFailed] = useState(false);
 
@@ -27,19 +28,24 @@ export function OfficeScene({ office, interactive }: { office: OfficeState; inte
 
     const render = () => {
       frame = 0;
-      const o = live.current.office, sel = officeUi.get().selectedId;
+      const o = live.current.office, ui = officeUi.get(), sel = ui.selectedId;
       if (dirty) {
         const drag = gesture?.kind === 'drag' ? gesture : null;
         const items = drag ? drag.items : o.items;
-        r.build(o, items, live.current.interactive && sel ? { ids: new Set([sel]), valid: drag ? drag.valid : true } : null);
+        // Подсвечиваем выбранный предмет, а при выборе стола для сотрудника ещё и все свободные столы
+        const ids = new Set<string>();
+        if (sel) ids.add(sel);
+        if (ui.seating) for (const id of live.current.freeDeskIds.split(',')) if (id) ids.add(id);
+        r.build(o, items, live.current.interactive && ids.size ? { ids, valid: drag ? drag.valid : true } : null, live.current.employees);
         dirty = false;
       }
       r.draw(o, officeUi.get().camera);
     };
     const schedule = (rebuild: boolean) => { dirty ||= rebuild; if (!frame) frame = requestAnimationFrame(render); };
     redraw.current = schedule;
-    let lastSel = officeUi.get().selectedId;
-    const unsub = officeUi.subscribe(() => { const s = officeUi.get().selectedId; schedule(s !== lastSel); lastSel = s; });
+    const keyOf = () => `${officeUi.get().selectedId}|${officeUi.get().seating ? 1 : 0}`;
+    let lastKey = keyOf();
+    const unsub = officeUi.subscribe(() => { const k = keyOf(); schedule(k !== lastKey); lastKey = k; });
 
     const local = (e: { clientX: number; clientY: number }) => { const b = canvas.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
     const pinchState = () => {
@@ -57,7 +63,7 @@ export function OfficeScene({ office, interactive }: { office: OfficeState; inte
       const o = live.current.office, ui = officeUi.get();
       const hit = r.pick(o, ui.camera, p.x, p.y);
       // Двигать можно только уже выбранный предмет, иначе поворот камеры сдвигал бы мебель
-      if (hit && hit.id === ui.selectedId && e.button === 0) {
+      if (hit && hit.id === ui.selectedId && e.button === 0 && !ui.seating) {
         const base = r.baseOf(o, hit), w = r.planePoint(o, ui.camera, p.x, p.y, base);
         gesture = { kind: 'drag', id: hit.id, base, gx: w.x, gz: w.z, ox: hit.x, oy: hit.y, x: hit.x, y: hit.y, items: o.items, valid: true };
       } else gesture = { kind: 'orbit', x: p.x, y: p.y, moved: 0, tap: hit?.id ?? null };
@@ -144,7 +150,7 @@ export function OfficeScene({ office, interactive }: { office: OfficeState; inte
     };
   }, []);
 
-  useEffect(() => { redraw.current(true); }, [office, interactive]);
+  useEffect(() => { redraw.current(true); }, [office, interactive, employees, freeDeskIds]);
 
   return (
     <div className="scene">

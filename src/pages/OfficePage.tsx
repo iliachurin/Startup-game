@@ -6,6 +6,7 @@ import { balanceOf } from '../modules/economy';
 import { LEVELS, STYLES, type StyleKind } from '../modules/office/catalog';
 import { applyStyle, catalogItem, dropItem, planRotate, priceFor, sellPrice, upgradeOffice } from '../modules/office/engine';
 import type { GameSave } from '../modules/saves';
+import { candidates, deskNumber, founderDeskId, hire, POSITIONS, seat, staffDesks } from '../modules/staff/team';
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const act = (fn: (g: GameSave) => GameSave) => {
@@ -18,7 +19,7 @@ const KINDS: { kind: StyleKind; name: string; key: 'floorId' | 'wallId' | 'light
 ];
 
 export function OfficePage({ game }: { game: GameSave | null }) {
-  const { selectedId, camera } = useOfficeUi();
+  const { selectedId, camera, seating } = useOfficeUi();
   const [sheet, setSheet] = useState<'interior' | 'room' | null>(null);
   const [confirm, setConfirm] = useState<'sell' | 'delete' | null>(null);
   useEffect(() => setConfirm(null), [selectedId]);
@@ -30,6 +31,34 @@ export function OfficePage({ game }: { game: GameSave | null }) {
   const money = (n: number) => (country ? formatMoney(n, country) : '');
   const level = game ? LEVELS[game.office.level - 1]! : null;
   const next = game ? LEVELS[game.office.level] : undefined;
+
+  // Режим выбора стола: кого сажаем и куда
+  const team = game?.team ?? [];
+  const mover = seating?.kind === 'move' ? team.find((t) => t.id === seating.employeeId) : undefined;
+  const newbie = game && seating?.kind === 'hire' ? candidates(game).find((c) => c.id === seating.candidateId) : undefined;
+  const who = mover ?? newbie;
+  const seatingOn = !!(game && seating && who);
+  useEffect(() => { if (seating && !who) officeUi.setSeating(null); }, [seating, who]);
+  const sitter = game && selected ? team.find((t) => t.deskId === selected.id) : undefined;
+  const isStaffDesk = !!(game && selected && staffDesks(game).some((d) => d.id === selected.id));
+  let seatHint = 'Нажмите на подсвеченный свободный стол';
+  let canSeat = false;
+  if (game && selected) {
+    if (selected.id === founderDeskId(game)) seatHint = 'Это ваш стол';
+    else if (!isStaffDesk) seatHint = 'Это не рабочий стол';
+    else if (sitter && sitter.id === who?.id) seatHint = `Стол ${deskNumber(game, selected.id)}: он уже сидит здесь`;
+    else if (sitter) seatHint = `Стол ${deskNumber(game, selected.id)} занят: ${sitter.name}`;
+    else { seatHint = `Стол ${deskNumber(game, selected.id)} свободен`; canSeat = true; }
+  }
+  function confirmSeat() {
+    if (!seating || !selected || !who) return;
+    const deskId = selected.id;
+    const ok = act((g) => (seating.kind === 'hire' ? hire(g, seating.candidateId, seating.position, deskId) : seat(g, seating.employeeId, deskId)));
+    if (ok) {
+      officeUi.setSeating(null);
+      officeUi.toast(seating.kind === 'hire' ? `Нанят: ${who.name}` : `${who.name} пересажен`);
+    }
+  }
 
   function drop(mode: 'sell' | 'delete') {
     if (confirm !== mode) { setConfirm(mode); return; }
@@ -65,9 +94,18 @@ export function OfficePage({ game }: { game: GameSave | null }) {
 
       {!game && <div className="hud-bottom"><div className="bar glass"><a className="btn primary" href="#/new">Создать свою компанию</a></div></div>}
 
-      {game && selected && <div className="hud-bottom"><div className="bar glass col">
-        <div className="bar-title"><b>{catalogItem(selected.catalogId).name}</b><small>Тяните предмет, чтобы передвинуть</small></div>
+      {seatingOn && <div className="hud-bottom"><div className="bar glass col">
+        <div className="bar-title"><b>Посадить: {who!.name}</b><small>{POSITIONS[seating!.kind === 'hire' ? seating!.position : mover!.position].title}. {seatHint}</small></div>
         <div className="bar-row">
+          {canSeat && <button className="accent" onClick={confirmSeat}>Посадить сюда</button>}
+          <button onClick={() => officeUi.setSeating(null)}>Отмена</button>
+        </div>
+      </div></div>}
+
+      {game && selected && !seatingOn && <div className="hud-bottom"><div className="bar glass col">
+        <div className="bar-title"><b>{catalogItem(selected.catalogId).name}{isStaffDesk ? ` · стол ${deskNumber(game, selected.id)}` : ''}</b><small>{sitter ? `Сидит: ${sitter.name}, ${POSITIONS[sitter.position].title.toLowerCase()}` : 'Тяните предмет, чтобы передвинуть'}</small></div>
+        <div className="bar-row">
+          {sitter && <button onClick={() => officeUi.setSeating({ kind: 'move', employeeId: sitter.id })}>Пересадить</button>}
           <button onClick={rotate}>Повернуть</button>
           <button onClick={() => drop('sell')}>{confirm === 'sell' ? 'Точно?' : sellPrice(selected) ? `Продать · ${money(sellPrice(selected))}` : 'Продать · 0'}</button>
           <button className="danger" onClick={() => drop('delete')}>{confirm === 'delete' ? 'Точно?' : 'Удалить'}</button>
@@ -75,13 +113,13 @@ export function OfficePage({ game }: { game: GameSave | null }) {
         </div>
       </div></div>}
 
-      {game && !selected && !sheet && <div className="hud-bottom"><div className="bar glass"><div className="bar-row">
+      {game && !selected && !sheet && !seatingOn && <div className="hud-bottom"><div className="bar glass"><div className="bar-row">
         <a href="#/game/shop">Купить мебель</a>
         <button onClick={() => setSheet('interior')}>Интерьер</button>
         <button onClick={() => setSheet('room')}>Помещение</button>
       </div></div></div>}
 
-      {game && !selected && sheet && <div className="hud-bottom"><div className="sheet-glass glass">
+      {game && !selected && sheet && !seatingOn && <div className="hud-bottom"><div className="sheet-glass glass">
         <div className="sheet-head"><b>{sheet === 'interior' ? 'Интерьер' : 'Помещение'}</b><button onClick={() => setSheet(null)} aria-label="Закрыть">✕</button></div>
         {sheet === 'interior' && KINDS.map((k) => (
           <div key={k.kind} className="style-group">

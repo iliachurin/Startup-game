@@ -24,7 +24,7 @@ export function ShopPage({ game }: { game: GameSave | null }) {
       window.location.hash = '/game/office';
     } catch (e) { officeUi.toast(e instanceof Error ? e.message : String(e)); }
   };
-  const groups = [...new Set(CATALOG.map((c) => c.group))];
+  const groups = [...new Set(CATALOG.filter((c) => !c.hidden).map((c) => c.group))];
   return (
     <div className="page">
       <header className="page-head">

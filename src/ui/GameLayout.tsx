@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { SECTIONS, type Section } from '../app/sections';
 import { Icon } from './Icon';
 
-const MOBILE_TABS = ['office', 'finance', 'staff', 'news'];
+const MOBILE_TABS = ['office', 'tasks', 'market', 'finance'];
 
 function NavLink({ s, active }: { s: Section; active: string }) {
   return (

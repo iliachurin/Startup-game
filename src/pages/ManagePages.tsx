@@ -11,9 +11,9 @@ import type { Employee, Position } from '../modules/staff';
 import { Icon } from '../ui/Icon';
 
 type Run = (fn: (g: GameSave) => GameSave) => void;
-const run: Run = (fn) => { try { games.update(fn); } catch (e) { officeUi.toast((e as Error).message); } };
+export const run: Run = (fn) => { try { games.update(fn); } catch (e) { officeUi.toast((e as Error).message); } };
 
-function Shell({ title, icon, children }: { title: string; icon: string; children: (g: GameSave, money: (n: number) => string) => ReactNode }) {
+export function Shell({ title, icon, children }: { title: string; icon: string; children: (g: GameSave, money: (n: number) => string) => ReactNode }) {
   const { saves, activeId, ready } = useGames();
   if (!ready) return null;
   const g = saves.find((s) => s.id === activeId);

@@ -2,6 +2,8 @@ import { getCountry } from '../countries';
 import { balanceOf, type LedgerReason } from '../economy';
 import { demandFactor } from '../events/effects';
 import type { GameSave } from '../saves';
+import { marketingFactor } from '../marketing';
+import { researchEffects } from '../research';
 import { effects } from '../staff/team';
 import type { Supplier } from '../supply';
 
@@ -32,10 +34,10 @@ export function suppliers(g: GameSave): Supplier[] {
 }
 export const equipmentPrice = (g: GameSave) => Math.round(100_000 * scale(g) * ((g.factory?.equipment ?? 0) + 1));
 export const salePrice = (g: GameSave) => Math.round(900 * scale(g) * (g.factory?.markup ?? 1));
-export const capacity = (g: GameSave) => (g.factory?.equipment ?? 0) * (5 + (g.team?.length ?? 0));
+export const capacity = (g: GameSave) => Math.floor((g.factory?.equipment ?? 0) * (5 + (g.team?.length ?? 0)) * (1 + researchEffects(g).capacity));
 export function demand(g: GameSave): number {
   const f = g.factory ?? EMPTY;
-  return Math.round((8 * (0.5 + f.quality / 100) * (0.5 + g.reputation / 100) * (1 + effects(g).sales) * demandFactor(g)) / f.markup ** 2);
+  return Math.round((8 * (0.5 + f.quality / 100) * (0.5 + g.reputation / 100) * (1 + effects(g).sales) * demandFactor(g) * marketingFactor(g) * (1 + researchEffects(g).demand)) / f.markup ** 2);
 }
 
 function spend(g: GameSave, amount: number, reason: LedgerReason, note: string): GameSave {

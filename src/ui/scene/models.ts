@@ -40,6 +40,34 @@ export const MODELS: Record<string, Part[]> = {
   glass_partition: [b(0, 0, 0, 1.98, 0.08, 0.1, METAL), b(0, 2.02, 0, 1.98, 0.06, 0.1, METAL), ...[-0.96, 0, 0.96].map((x) => b(x, 0.08, 0, 0.05, 1.94, 0.09, METAL)), b(0, 0.08, 0, 1.88, 0.7, 0.03, '#a9c4cf'), b(0, 1.72, 0, 1.88, 0.3, 0.03, '#a9c4cf')],
 };
 
+/** Торговый стеллаж: три полки, на каждой ряд коробок. Цвета задают отдел магазина. */
+function storeShelf(colors: string[]): Part[] {
+  const parts: Part[] = [b(-0.71, 0, 0, 0.04, 1.7, 0.36, '#d8d2c6'), b(0.71, 0, 0, 0.04, 1.7, 0.36, '#d8d2c6')];
+  [0.05, 0.6, 1.15].forEach((y, row) => {
+    parts.push(b(0, y, 0, 1.4, 0.035, 0.36, '#e8e5de'));
+    if (colors.length) for (let k = 0; k < 5; k++) parts.push(b(-0.56 + k * 0.28, y + 0.035, 0, 0.22, 0.26 + ((k + row) % 2) * 0.1, 0.26, colors[(k + row) % colors.length]!));
+  });
+  parts.push(b(0, 1.7, 0, 1.46, 0.04, 0.38, '#2f6f8f'));
+  return parts;
+}
+
+const CAR = [
+  b(0, 0.18, 0, 1.9, 0.4, 0.9, '#c0453b'), b(-0.1, 0.58, 0, 1.0, 0.32, 0.8, '#a8dce8'), b(-0.1, 0.9, 0, 1.0, 0.04, 0.8, '#c0453b'),
+  ...[[-0.6, -0.4], [0.6, -0.4], [-0.6, 0.4], [0.6, 0.4]].map(([x, z]) => b(x!, 0, z!, 0.34, 0.3, 0.12, '#1b1e23')),
+  b(0.95, 0.28, -0.28, 0.04, 0.08, 0.16, '#ffe4a8', true), b(0.95, 0.28, 0.28, 0.04, 0.08, 0.16, '#ffe4a8', true),
+];
+
+export const STORE_MODELS: Record<string, Part[]> = {
+  shelf_food: storeShelf(['#d94f4f', '#e6b94a', '#6aa84f', '#f2efe9']),
+  shelf_electronics: storeShelf(['#2a2e33', '#7fc4f5', '#aeb4bb']),
+  shelf_household: storeShelf(['#5fb3d9', '#e6e6e6', '#d9a35b', '#8fd6a0']),
+  shelf_furniture: storeShelf(['#c99b6d', '#8a5a3a', '#6b7f8c']),
+  shelf_empty: storeShelf([]),
+  shelf_cars: CAR,
+  checkout: [b(0, 0, 0, 1.9, 0.95, 0.7, '#5b4130'), b(0, 0.95, 0, 1.96, 0.05, 0.76, '#e8e5de'), b(0.5, 1.0, 0, 0.36, 0.26, 0.3, '#2a2e33'), b(0.5, 1.12, 0.16, 0.3, 0.14, 0.01, '#8fe3c0', true), b(-0.6, 1.0, 0, 0.4, 0.04, 0.3, '#d9a35b')],
+};
+Object.assign(MODELS, STORE_MODELS);
+
 export const HEIGHTS: Record<string, number> = Object.fromEntries(
   Object.entries(MODELS).map(([id, parts]) => [id, Math.max(...parts.map((p) => p.y + (p.t === 'ball' ? p.r : p.h)))]),
 );

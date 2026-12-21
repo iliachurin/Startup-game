@@ -1,5 +1,6 @@
 import type { BusinessModel } from '../company';
 import { EVENT_KINDS, isEventKind, type EventKind, type GameEvent } from '../events';
+import { isTaskKind, localDrafts, type TaskContext, type TaskDraft } from '../tasks';
 
 /** Всё, что ИИ может вернуть про событие. Денежных полей нет, последствия считает events/effects. */
 export type EventDraft = Pick<GameEvent, 'kind' | 'severity' | 'title' | 'text'>;
@@ -20,6 +21,7 @@ export interface IdeaDraft { description: string; model: BusinessModel }
 export interface NarrativeProvider {
   generateEvent(context: EventContext): Promise<EventDraft>;
   describeIdea(idea: string, categoryName: string): Promise<IdeaDraft>;
+  generateTasks(context: TaskContext): Promise<TaskDraft[]>;
 }
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -44,6 +46,27 @@ export function sanitizeIdea(raw: unknown): IdeaDraft | null {
   const description = str(r.description, 600);
   if (!description || MODEL_KEYS.every((k) => !model[k])) return null;
   return { description, model };
+}
+
+/** Задания от ИИ: только известные виды и товары из списка; количество и награду посчитает игра. */
+export function sanitizeTasks(raw: unknown, ctx: TaskContext): TaskDraft[] {
+  const list = raw && typeof raw === 'object' ? (raw as { tasks?: unknown }).tasks : null;
+  if (!Array.isArray(list)) return [];
+  const ids = new Set(ctx.goods.map((g) => g.id)), seen = new Set<string>(), out: TaskDraft[] = [];
+  const left = { ...ctx.want };
+  for (const item of list.slice(0, 8)) {
+    if (!item || typeof item !== 'object') continue;
+    const r = item as Record<string, unknown>;
+    const title = str(r.title, 60), text = str(r.text, 300), tier = Math.round(Number(r.tier));
+    if (!isTaskKind(r.kind) || !title || !text || !(tier >= 1 && tier <= 3) || seen.has(title)) continue;
+    const slot = r.kind === 'stock_branch' ? 'stock' : r.kind;
+    if (left[slot] <= 0) continue;
+    if (r.kind !== 'work' && !(typeof r.goodId === 'string' && ids.has(r.goodId))) continue;
+    left[slot]--;
+    seen.add(title);
+    out.push({ kind: r.kind, ...(r.kind === 'work' ? {} : { goodId: r.goodId as string }), tier: tier as 1 | 2 | 3, title, text });
+  }
+  return out;
 }
 
 // ---------- Встроенный запасной генератор (без сети) ----------
@@ -87,6 +110,9 @@ export const localProvider: NarrativeProvider = {
   async describeIdea() {
     throw new Error('Разбор идеи требует подключения ИИ. Заполните модель вручную.');
   },
+  async generateTasks(ctx) {
+    return localDrafts(ctx);
+  },
 };
 
 // ---------- Серверная функция Appwrite ----------
@@ -95,9 +121,9 @@ export interface RemoteConfig { endpoint: string; projectId: string; functionId:
 
 /** Вызывает Appwrite Function через REST. Ключ DeepSeek хранится только в функции. */
 export function createRemoteProvider(cfg: RemoteConfig): NarrativeProvider {
-  async function call(task: 'event' | 'idea', payload: unknown): Promise<unknown> {
+  async function call(task: 'event' | 'idea' | 'tasks', payload: unknown): Promise<unknown> {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 25_000);
+    const timer = setTimeout(() => ctrl.abort(), 40_000);
     try {
       const res = await fetch(`${cfg.endpoint.replace(/\/$/, '')}/functions/${encodeURIComponent(cfg.functionId)}/executions`, {
         method: 'POST',
@@ -124,6 +150,11 @@ export function createRemoteProvider(cfg: RemoteConfig): NarrativeProvider {
       if (!draft) throw new Error('ИИ вернул ответ в неверном формате');
       return draft;
     },
+    async generateTasks(ctx) {
+      const drafts = sanitizeTasks(await call('tasks', { context: ctx }), ctx);
+      if (!drafts.length) throw new Error('ИИ вернул ответ в неверном формате');
+      return drafts;
+    },
   };
 }
 
@@ -136,6 +167,10 @@ export function withFallback(primary: NarrativeProvider, primarySource: 'ai' | '
       catch { self.lastSource = 'local'; return fallback.generateEvent(ctx); }
     },
     describeIdea: (idea: string, category: string) => primary.describeIdea(idea, category),
+    async generateTasks(ctx: TaskContext) {
+      try { self.lastSource = primarySource; return await primary.generateTasks(ctx); }
+      catch { self.lastSource = 'local'; return fallback.generateTasks(ctx); }
+    },
   };
   return self;
 }

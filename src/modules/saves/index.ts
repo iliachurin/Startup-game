@@ -9,6 +9,12 @@ import type { Product } from '../production';
 import type { Skills } from '../skills';
 import type { Employee } from '../staff';
 import type { Inventory, Supplier } from '../supply';
+import type { Branch } from '../branch';
+import type { Loan } from '../growth';
+import type { MarketState } from '../market';
+import type { MarketingState } from '../marketing';
+import type { ResearchState } from '../research';
+import type { TaskBoard } from '../tasks';
 
 export interface GameSave {
   schemaVersion: 1;
@@ -31,6 +37,14 @@ export interface GameSave {
   team?: Hired[];
   factory?: Factory;
   takenOffers?: string[];
+  /** Этап 7: рынок, филиал, задания, маркетинг, исследования, кредиты. В старых сохранениях этих полей нет. */
+  market?: MarketState;
+  branch?: Branch | null;
+  tasks?: TaskBoard;
+  marketing?: MarketingState;
+  research?: ResearchState;
+  loans?: Loan[];
+  holdings?: string[];
   decisions: { day: number; description: string }[];
 }
 

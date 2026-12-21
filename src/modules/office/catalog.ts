@@ -13,6 +13,8 @@ export interface CatalogItem {
   minLevel: number;
   /** Высота столешницы в метрах, если на предмет можно ставить технику */
   surface?: number;
+  /** Не продаётся в магазине мебели (оборудование филиала) */
+  hidden?: boolean;
 }
 
 const i = (id: string, name: string, group: string, w: number, d: number, price: number, extra: Partial<CatalogItem> = {}): CatalogItem =>
@@ -40,6 +42,11 @@ export const CATALOG: readonly CatalogItem[] = [
   i('whiteboard', 'Маркерная доска', 'Декор', 3, 1, 11_000),
   i('partition', 'Перегородка', 'Перегородки', 4, 1, 8_000),
   i('glass_partition', 'Стеклянная перегородка', 'Перегородки', 4, 1, 19_000, { minLevel: 2 }),
+  // Оборудование филиала: расставляется игрой, в магазин мебели не попадает
+  ...(['food', 'electronics', 'household', 'furniture', 'empty'] as const).map((k) =>
+    i(`shelf_${k}`, 'Торговый стеллаж', 'Магазин', 3, 1, 0, { hidden: true })),
+  i('shelf_cars', 'Витрина транспорта', 'Магазин', 4, 2, 0, { hidden: true }),
+  i('checkout', 'Касса', 'Магазин', 4, 1, 0, { hidden: true }),
 ];
 
 export interface Level { level: 1 | 2 | 3 | 4 | 5; name: string; cols: number; rows: number; price: number }

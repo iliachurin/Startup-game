@@ -246,3 +246,13 @@ body { background: radial-gradient(120% 90% at 50% 10%, #3a414d 0%, #14171d 65%,
 /* Выбор должности */
 .pick { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .pick select { width: 100%; padding: 10px 12px; font: inherit; font-size: 16px; color: var(--text, inherit); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+
+/* Этап 7: рынок, задания, филиал */
+.shop li.wide { grid-template-columns: 1fr auto; }
+.shop .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.shop .acts button { min-width: 64px; padding: 0 10px; }
+.shop .up { color: #ff9b8a; }
+.shop .down { color: #8fd6a0; }
+.tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); color: var(--muted); }
+.fields-inline { display: grid; gap: 6px; margin-top: 12px; }
+.fields-inline input { padding: 10px 12px; font: inherit; font-size: 16px; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }

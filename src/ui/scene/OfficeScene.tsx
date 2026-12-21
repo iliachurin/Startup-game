@@ -12,10 +12,11 @@ type Gesture =
   | { kind: 'pinch'; dist: number; angle: number; cx: number; cy: number }
   | null;
 
-export function OfficeScene({ office, interactive, employees, freeDeskIds }: { office: OfficeState; interactive: boolean; employees: readonly Hired[]; freeDeskIds: string }) {
+/** readOnly: зал можно вращать и приближать, но нельзя выбирать и двигать предметы (филиал). */
+export function OfficeScene({ office, interactive, readOnly = false, employees, freeDeskIds }: { office: OfficeState; interactive: boolean; readOnly?: boolean; employees: readonly Hired[]; freeDeskIds: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ office, interactive, employees, freeDeskIds });
-  live.current = { office, interactive, employees, freeDeskIds };
+  const live = useRef({ office, interactive, readOnly, employees, freeDeskIds });
+  live.current = { office, interactive, readOnly, employees, freeDeskIds };
   const redraw = useRef<(rebuild: boolean) => void>(() => {});
   const [failed, setFailed] = useState(false);
 
@@ -63,7 +64,7 @@ export function OfficeScene({ office, interactive, employees, freeDeskIds }: { o
       const o = live.current.office, ui = officeUi.get();
       const hit = r.pick(o, ui.camera, p.x, p.y);
       // Двигать можно только уже выбранный предмет, иначе поворот камеры сдвигал бы мебель
-      if (hit && hit.id === ui.selectedId && e.button === 0 && !ui.seating) {
+      if (hit && hit.id === ui.selectedId && e.button === 0 && !ui.seating && !live.current.readOnly) {
         const base = r.baseOf(o, hit), w = r.planePoint(o, ui.camera, p.x, p.y, base);
         gesture = { kind: 'drag', id: hit.id, base, gx: w.x, gz: w.z, ox: hit.x, oy: hit.y, x: hit.x, y: hit.y, items: o.items, valid: true };
       } else gesture = { kind: 'orbit', x: p.x, y: p.y, moved: 0, tap: hit?.id ?? null };
@@ -106,7 +107,7 @@ export function OfficeScene({ office, interactive, employees, freeDeskIds }: { o
       if (pointers.size) return;
       gesture = null;
       if (e.type === 'pointercancel') { schedule(true); return; }
-      if (g?.kind === 'orbit' && g.moved < 6) officeUi.select(g.tap);
+      if (g?.kind === 'orbit' && g.moved < 6 && !live.current.readOnly) officeUi.select(g.tap);
       if (g?.kind === 'drag') {
         if (g.valid && (g.x !== g.ox || g.y !== g.oy)) {
           games.update((s) => { const items = planMove(s.office, g.id, g.x, g.y); return items ? { ...s, office: { ...s.office, items } } : s; });
@@ -154,8 +155,8 @@ export function OfficeScene({ office, interactive, employees, freeDeskIds }: { o
 
   return (
     <div className="scene">
-      <canvas ref={ref} style={{ pointerEvents: interactive ? 'auto' : 'none' }} aria-label="3D-офис" />
-      {failed && <p className="scene-failed">Этот браузер не смог показать 3D-офис (нет WebGL2). Остальная игра работает.</p>}
+      <canvas ref={ref} style={{ pointerEvents: interactive ? 'auto' : 'none' }} aria-label={readOnly ? '3D-филиал' : '3D-офис'} />
+      {failed && <p className="scene-failed">Этот браузер не смог показать 3D-сцену (нет WebGL2). Остальная игра работает.</p>}
     </div>
   );
 }

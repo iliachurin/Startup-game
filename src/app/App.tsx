@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useGames } from './game';
 import { officeUi, useOfficeUi } from './officeUi';
 import { usePath } from './router';
@@ -14,6 +14,9 @@ import { OfficePage } from '../pages/OfficePage';
 import { FinancePage } from '../pages/FinancePage';
 import { ProductionPage, StaffPage, SupplyPage } from '../pages/ManagePages';
 import { NewsPage } from '../pages/NewsPage';
+import { BranchPage, GrowthPage, MarketPage, MarketingPage, ResearchPage, TasksPage } from '../pages/WorldPages';
+import { branchScene } from '../modules/branch/scene';
+import { useTaskAutoRefresh } from './tasksAuto';
 import { ShopPage } from '../pages/ShopPage';
 import { NotFound } from '../pages/NotFound';
 import { GameLayout } from '../ui/GameLayout';
@@ -32,6 +35,10 @@ export function App() {
   }, [path]);
 
   const game = saves.find((s) => s.id === activeId && listCountries().some((c) => c.id === s.company.countryId)) ?? null;
+  useTaskAutoRefresh(game);
+  // Два фона: офис и (на странице филиала, если он открыт) зал магазина
+  const onBranch = path === '/game/branch' && !!game?.branch;
+  const hall = useMemo(() => (game?.branch ? branchScene(game.branch) : null), [game?.branch?.stock, game?.branch?.level]);
   const section = SECTIONS.find((s) => path === `/game/${s.id}`);
   let view;
   if (path === '/') view = <MainMenu />;
@@ -46,6 +53,12 @@ export function App() {
           : section.id === 'staff' ? <StaffPage />
           : section.id === 'supply' ? <SupplyPage />
           : section.id === 'production' ? <ProductionPage />
+          : section.id === 'market' ? <MarketPage />
+          : section.id === 'tasks' ? <TasksPage />
+          : section.id === 'branch' ? <BranchPage />
+          : section.id === 'marketing' ? <MarketingPage />
+          : section.id === 'research' ? <ResearchPage />
+          : section.id === 'growth' ? <GrowthPage />
           : section.id === 'news' ? <NewsPage />
           : <SectionPage section={section} />}
       </GameLayout>
@@ -54,7 +67,7 @@ export function App() {
 
   return (
     <>
-      <OfficeScene office={game?.office ?? DEMO} interactive={path === '/game/office'} employees={game?.team ?? NO_TEAM} freeDeskIds={game ? freeDesks(game).map((d) => d.id).join(',') : ''} />
+      <OfficeScene office={onBranch && hall ? hall : (game?.office ?? DEMO)} interactive={path === '/game/office' || onBranch} readOnly={onBranch} employees={onBranch ? NO_TEAM : (game?.team ?? NO_TEAM)} freeDeskIds={game && !onBranch ? freeDesks(game).map((d) => d.id).join(',') : ''} />
       {view}
       {message && <div className="toast glass" role="status">{message}</div>}
     </>

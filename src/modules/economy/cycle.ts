@@ -1,10 +1,12 @@
 import { getCountry } from '../countries';
 import { factoryDay } from '../production/factory';
+import { dailyExtras } from './daily';
 import { effects } from '../staff/team';
 import type { GameSave } from '../saves';
-import type { LedgerEntry, LedgerReason } from './index';
+import { MONTH, type LedgerEntry, type LedgerReason } from './index';
 
-export const MONTH = 30;
+export { MONTH };
+
 /** Аренда за месяц по уровням офиса, в базовых ценах. */
 const RENT = [30_000, 80_000, 180_000, 450_000, 1_200_000];
 
@@ -52,6 +54,9 @@ export function nextDay(game: GameSave): GameSave {
   }
   const made = factoryDay({ ...game, reputation });
   add(made.revenue, 'sale', `Продажи: ${made.sold} шт.`);
+  const extra = dailyExtras({ ...game, ledger, order, reputation, factory: made.factory });
+  ledger = extra.ledger;
+  reputation = extra.reputation;
   if (game.day % MONTH === 0) {
     const rate = getCountry(game.company.countryId).taxes.payroll;
     for (const e of game.team ?? []) {
@@ -62,5 +67,5 @@ export function nextDay(game: GameSave): GameSave {
     add(-rentFor(game), 'rent', 'Аренда офиса за месяц');
     add(-taxEstimate({ ...game, ledger }), 'tax', 'Налог на прибыль за месяц');
   }
-  return { ...game, day: game.day + 1, ledger, order, reputation, factory: made.factory };
+  return { ...extra, day: game.day + 1, ledger, order, reputation, factory: made.factory };
 }

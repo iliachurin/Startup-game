@@ -11,7 +11,8 @@ import { Icon } from '../ui/Icon';
 
 const REASONS: Record<LedgerReason, string> = {
   starting_capital: 'Капитал', sale: 'Продажи', contract: 'Заказы', salary: 'Зарплаты', rent: 'Аренда', tax: 'Налоги',
-  supplies: 'Закупки', production: 'Производство', marketing: 'Маркетинг', furniture: 'Мебель и техника', office: 'Помещение', investment: 'Инвестиции', event: 'События',
+  supplies: 'Закупки', production: 'Производство', marketing: 'Маркетинг', furniture: 'Мебель и техника', office: 'Помещение', investment: 'Кредиты и инвестиции', event: 'События',
+  branch: 'Филиал', research: 'Исследования', loan: 'Проценты по кредитам',
 };
 
 export function FinancePage() {

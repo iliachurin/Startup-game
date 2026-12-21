@@ -10,6 +10,9 @@ const paths: Record<string, string> = {
   news: 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5',
   research: 'M9 3h6M10 3v6l-6 11h16L14 9V3M7 15h10',
   shop: 'M5 11V6h14v5M3 11h18v6H3zM5 17v3M19 17v3',
+  market: 'M3 9l2-5h14l2 5M4 9v11h16V9M9 20v-6h6v6',
+  tasks: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9',
+  branch: 'M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
 };
 

@@ -35,7 +35,7 @@ export function MainMenu() {
           ))}</ul>
           {!games.isPersistent() && <p className="hint">Браузер не даёт сохранить данные: после перезагрузки компании пропадут.</p>}
         </>}
-        <p className="version">v0.3 · этап 3: офис</p>
+        <p className="version">v0.7 · этап 7: рынок, филиал, маркетинг</p>
       </div>
     </div>
   );

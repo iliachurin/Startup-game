@@ -13,6 +13,8 @@ export interface RemoteSaves {
   remove(id: string): Promise<void>;
 }
 
+const PAGE = 100;
+
 interface Row { $id: string; $permissions?: string[]; data?: string }
 
 function entry(row: Row): RemoteEntry {
@@ -33,9 +35,16 @@ export function createRemoteSaves(client: AppwriteClient, cfg: { databaseId: str
   const mine = (r: Row) => !r.$permissions || r.$permissions.some((p) => p.includes(`"${owner}"`));
   return {
     async list() {
-      const query = encodeURIComponent(JSON.stringify({ method: 'limit', values: [100] }));
-      const res = await client.request<{ rows: Row[] }>('GET', `${rows}?queries[0]=${query}`);
-      return res.rows.filter(mine).map(entry);
+      // Читаем все страницы: компания, не попавшая в список, считалась бы удалённой на другом устройстве
+      const all: Row[] = [];
+      for (let after = ''; ;) {
+        const queries = [{ method: 'limit', values: [PAGE] }, ...(after ? [{ method: 'cursorAfter', values: [after] }] : [])];
+        const params = queries.map((q, i) => `queries[${i}]=${encodeURIComponent(JSON.stringify(q))}`).join('&');
+        const res = await client.request<{ rows: Row[] }>('GET', `${rows}?${params}`);
+        all.push(...res.rows);
+        if (res.rows.length < PAGE) return all.filter(mine).map(entry);
+        after = res.rows[res.rows.length - 1]!.$id;
+      }
     },
     async get(id) {
       try {

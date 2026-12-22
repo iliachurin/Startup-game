@@ -19,6 +19,7 @@ import { branchScene } from '../modules/branch/scene';
 import { useTaskAutoRefresh } from './tasksAuto';
 import { ShopPage } from '../pages/ShopPage';
 import { NotFound } from '../pages/NotFound';
+import { AccountPage } from '../pages/AccountPage';
 import { GameLayout } from '../ui/GameLayout';
 import { OfficeScene } from '../ui/scene/OfficeScene';
 
@@ -27,7 +28,7 @@ const NO_TEAM: never[] = [];
 
 export function App() {
   const path = usePath();
-  const { saves, activeId } = useGames();
+  const { saves, activeId, ready } = useGames();
   const { message } = useOfficeUi();
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -42,6 +43,9 @@ export function App() {
   const section = SECTIONS.find((s) => path === `/game/${s.id}`);
   let view;
   if (path === '/') view = <MainMenu />;
+  else if (path === '/account') view = <AccountPage />;
+  // Пока не известно, чьи это компании, новую создавать нельзя
+  else if (!ready) view = <div className="menu"><div className="menu-card" role="status">Загружаем компании…</div></div>;
   else if (path === '/new') view = <NewGame />;
   else if (section) {
     view = (

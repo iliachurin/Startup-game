@@ -117,7 +117,11 @@ export const localProvider: NarrativeProvider = {
 
 // ---------- Серверная функция Appwrite ----------
 
-export interface RemoteConfig { endpoint: string; projectId: string; functionId: string }
+export interface RemoteConfig {
+  endpoint: string; projectId: string; functionId: string;
+  /** Заголовки сессии вошедшего игрока: с ними функцию можно закрыть от гостей. */
+  sessionHeaders?: () => Record<string, string>;
+}
 
 /** Вызывает Appwrite Function через REST. Ключ DeepSeek хранится только в функции. */
 export function createRemoteProvider(cfg: RemoteConfig): NarrativeProvider {
@@ -127,7 +131,8 @@ export function createRemoteProvider(cfg: RemoteConfig): NarrativeProvider {
     try {
       const res = await fetch(`${cfg.endpoint.replace(/\/$/, '')}/functions/${encodeURIComponent(cfg.functionId)}/executions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Appwrite-Project': cfg.projectId },
+        ...(Object.keys(cfg.sessionHeaders?.() ?? {}).length ? { credentials: 'include' as const } : {}),
+        headers: { 'Content-Type': 'application/json', 'X-Appwrite-Project': cfg.projectId, ...cfg.sessionHeaders?.() },
         body: JSON.stringify({ body: JSON.stringify({ task, ...(payload as object) }), async: false, method: 'POST', path: '/' }),
         signal: ctrl.signal,
       });

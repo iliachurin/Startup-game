@@ -10,7 +10,8 @@ export const SYNC_TEXT: Record<SyncStatus, string> = {
   error: 'Не удалось сохранить в облако',
 };
 
-export function AccountPage() {
+/** gate: экран открыт вместо «Новой игры», потому что игрок ещё не вошёл. */
+export function AccountPage({ gate = false }: { gate?: boolean }) {
   const { user, ready, sync, syncError, guestCount } = useGames();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
@@ -59,7 +60,7 @@ export function AccountPage() {
   } else {
     body = <>
       <h1 className="small">{mode === 'login' ? 'Вход' : 'Регистрация'}</h1>
-      <p className="lead">С аккаунтом компании сохраняются в облаке и открываются на любом устройстве.</p>
+      <p className="lead">{gate ? 'Чтобы создать компанию, войдите или зарегистрируйтесь. ' : ''}С аккаунтом компании сохраняются в облаке и открываются на любом устройстве.</p>
       <form className="fields" onSubmit={submit}>
         {mode === 'register' && <label>Имя
           <input value={name} maxLength={128} autoComplete="name" onChange={(e) => setName(e.target.value)} />
@@ -77,7 +78,7 @@ export function AccountPage() {
         <button className="btn" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}>
           {mode === 'login' ? 'Нет аккаунта? Зарегистрироваться' : 'Уже есть аккаунт? Войти'}
         </button>
-        <a className="btn" href="#/">Играть без аккаунта</a>
+        <a className="btn" href="#/">Назад в меню</a>
       </div>
     </>;
   }

@@ -221,7 +221,11 @@ export const account = {
 export const games = {
   isPersistent: () => repo.isPersistent(),
   select: (id: string) => refresh(id),
-  add: async (g: GameSave) => { await repo.save(g); await refresh(g.id); changed(); },
+  add: async (g: GameSave) => {
+    if (auth && !cloud) throw new Error('Войдите в аккаунт, чтобы создать компанию');
+    await repo.save(g); await refresh(g.id);
+    changed();
+  },
   /** Применяет операцию движка к активной игре. Ошибки движка пробрасываются вызывающему. */
   update: (fn: (g: GameSave) => GameSave) => {
     const g = state.saves.find((s) => s.id === state.activeId);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { useGames } from './game';
+import { account, useGames } from './game';
 import { officeUi, useOfficeUi } from './officeUi';
 import { usePath } from './router';
 import { SECTIONS } from './sections';
@@ -28,7 +28,7 @@ const NO_TEAM: never[] = [];
 
 export function App() {
   const path = usePath();
-  const { saves, activeId, ready } = useGames();
+  const { saves, activeId, ready, user } = useGames();
   const { message } = useOfficeUi();
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -46,7 +46,7 @@ export function App() {
   else if (path === '/account') view = <AccountPage />;
   // Пока не известно, чьи это компании, новую создавать нельзя
   else if (!ready) view = <div className="menu"><div className="menu-card" role="status">Загружаем компании…</div></div>;
-  else if (path === '/new') view = <NewGame />;
+  else if (path === '/new') view = account.enabled && !user ? <AccountPage gate /> : <NewGame />;
   else if (section) {
     view = (
       <GameLayout active={section.id}>

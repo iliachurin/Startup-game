@@ -1,25 +1,33 @@
 import { normalizeOffice } from '../office';
 import type { GameSave, SaveRepository } from './index';
 
-const KEY = 'startup-life:saves:v1';
+export const GUEST_KEY = 'startup-life:saves:v1';
 
-/** Сохранения в браузере до подключения Appwrite (этап 7). Если хранилище недоступно, держим в памяти. */
-export function createLocalRepository(): SaveRepository & { isPersistent(): boolean } {
+/** Проверяет прочитанное из браузера или облака: чужой или битый объект не должен сломать игру. */
+export function parseSave(raw: unknown): GameSave | null {
+  const g = raw as GameSave | null;
+  if (!g || g.schemaVersion !== 1 || typeof g.id !== 'string' || typeof g.updatedAt !== 'string' || !g.company?.model || !Array.isArray(g.ledger)) return null;
+  return { ...g, office: normalizeOffice(g.office) };
+}
+
+export type LocalRepository = SaveRepository & { isPersistent(): boolean };
+
+/** Сохранения в браузере: для игры без аккаунта и как копия облачных. Если хранилище недоступно, держим в памяти. */
+export function createLocalRepository(key: string = GUEST_KEY): LocalRepository {
   let memory: GameSave[] = [];
   let persistent = true;
   try {
-    const raw = window.localStorage.getItem(KEY);
+    const raw = window.localStorage.getItem(key);
     const data: unknown = raw ? JSON.parse(raw) : [];
     if (Array.isArray(data)) {
-      memory = data.filter((g): g is GameSave => g?.schemaVersion === 1 && !!g.company?.model && Array.isArray(g.ledger))
-        .map((g) => ({ ...g, office: normalizeOffice(g.office) }));
+      memory = data.map(parseSave).filter((g): g is GameSave => g !== null);
     }
   } catch {
     persistent = false;
   }
   const flush = () => {
     try {
-      window.localStorage.setItem(KEY, JSON.stringify(memory));
+      window.localStorage.setItem(key, JSON.stringify(memory));
       persistent = true;
     } catch {
       persistent = false;

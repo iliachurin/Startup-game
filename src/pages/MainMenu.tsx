@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { games, useGames } from '../app/game';
+import { account, games, useGames } from '../app/game';
 import { formatMoney, getCountry, listCountries } from '../modules/countries';
 import { balanceOf } from '../modules/economy';
+import { SYNC_TEXT } from './AccountPage';
 
 export function MainMenu() {
-  const { saves } = useGames();
+  const { saves, ready, user, sync, guestCount } = useGames();
   const [confirm, setConfirm] = useState<string | null>(null);
   const known = saves.filter((g) => listCountries().some((c) => c.id === g.company.countryId));
   return (
@@ -16,7 +17,10 @@ export function MainMenu() {
         <div className="actions">
           <a className="btn primary" href="#/new">Новая игра</a>
           <a className="btn" href="#/game/office">Посмотреть разделы игры</a>
+          {account.enabled && <a className="btn" href="#/account">{user ? `Аккаунт: ${user.name || user.email}` : 'Войти или зарегистрироваться'}</a>}
         </div>
+        {user && <p className="hint">{SYNC_TEXT[sync]}{guestCount > 0 && <> · <a href="#/account"><b>перенести компании без аккаунта ({guestCount})</b></a></>}</p>}
+        {!ready && <p className="hint" role="status">Загружаем компании…</p>}
         {known.length > 0 && <>
           <h3>Мои компании</h3>
           <ul className="saves">{known.map((g) => (
@@ -35,7 +39,7 @@ export function MainMenu() {
           ))}</ul>
           {!games.isPersistent() && <p className="hint">Браузер не даёт сохранить данные: после перезагрузки компании пропадут.</p>}
         </>}
-        <p className="version">v0.7 · этап 7: рынок, филиал, маркетинг</p>
+        <p className="version">v0.8 · аккаунт и облачные сохранения</p>
       </div>
     </div>
   );
